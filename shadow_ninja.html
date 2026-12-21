@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Shadow Ninja</title>
+<style>
+html,body{margin:0;height:100%;background:#05060a;color:#eee;font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#wrap{position:relative;flex:0 0 auto}
+canvas{width:100%;height:100%;display:block;background:#000}
+#ui{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:clamp(14px,1.5vw,24px)}
+.panel{pointer-events:auto;background:rgba(8,10,18,.92);border:1px solid #6a4a52;border-radius:6px;padding:1.2em 1.6em;max-width:min(92vw,46em);max-height:90vh;overflow:auto;text-align:center;box-shadow:0 0 40px #000;box-sizing:border-box}
+h1{font-size:2.6em;margin:.1em 0;letter-spacing:.1em;color:#e8e2d4}h2{margin:.2em 0 .5em;color:#e8e2d4;font-size:1.4em}
+p{margin:.5em 0;line-height:1.45}.meta{color:#c9a46a}.ok{color:#7fe08a}.bad{color:#ff7a6a}
+.btn{font:inherit;background:#2a2230;color:#eee;border:1px solid #8a6a72;padding:.55em 1.3em;margin:.4em .3em 0;border-radius:4px;cursor:pointer}
+.btn:hover,.btn:focus{background:#4a2a34;outline:2px solid #ff9a3c}.btn.primary{background:#8a2a2a}.btn:disabled{opacity:.4;cursor:default}
+table{margin:.6em auto;border-collapse:collapse}td{padding:.15em 1em;text-align:left}td+td{text-align:right;color:#ffd27a}
+.bar{height:.9em;background:#222;border-radius:3px;margin:.5em 0;overflow:hidden}.bar i{display:block;height:100%;background:#d4562a}
+#bar{position:fixed;top:0;right:0;z-index:9;display:flex;gap:6px;padding:6px;align-items:center}
+#bar .btn{font-size:clamp(12px,1.1vw,16px);margin:0;padding:.4em .8em}
+#skip{display:none}
+#lvmenu{display:none;position:fixed;top:46px;right:6px;z-index:10;width:min(22em,94vw);max-height:78vh;overflow:auto;background:rgba(8,10,18,.97);border:1px solid #6a4a52;border-radius:6px;padding:.6em;box-shadow:0 0 30px #000;font-size:clamp(13px,1.2vw,17px)}
+#lvmenu .lvi{display:block;width:100%;text-align:left;margin:.2em 0;font-size:.95em;padding:.5em .8em}.lvi.done{color:#7fe08a}.lvi.cur{border-color:#ff9a3c}.lvi small{color:#c9a46a}
+#hud,#kb,#rot{display:none}
+/* phone / touch layout: buttons bar, HUD, scaled canvas, on-screen keyboard */
+body.tm #bar{position:static;width:100%;box-sizing:border-box;justify-content:flex-end;flex:0 0 auto;padding:4px 6px}
+body.tm #hud{display:block;width:100%;box-sizing:border-box;padding:2px 10px 6px;flex:0 0 auto;font-size:14px}
+#h1{display:flex;justify-content:space-between;font-size:15px;margin-bottom:4px}#htm{color:#ffd27a;font-weight:bold}
+#h2{display:flex;gap:6px}.hb{flex:1;position:relative;height:20px;background:#333;border-radius:3px;overflow:hidden}.hb i{display:block;height:100%;background:#3cc05a;width:100%}.hb.e i{background:#c8742a}.hb span{position:absolute;left:6px;top:0;font-size:12px;line-height:20px;font-weight:bold}
+#hinfo{font-size:13px;color:#e8d6a0;margin-top:4px}
+body.tm #kb{display:flex;flex-direction:column;width:100%;flex:1 1 auto;min-height:0;box-sizing:border-box;padding:4px 4px 10px;background:#0b0d14}
+#wordbar{flex:0 0 auto;text-align:center;font:bold clamp(28px,9vw,48px) Consolas,"Courier New",monospace;line-height:1.3;background:#000;border-radius:6px;margin:0 0 6px;min-height:1.3em}
+.krow{display:flex;flex:1;gap:4px;margin:3px 0;justify-content:center;min-height:0}
+.key{flex:0 0 calc((100% - 36px)/10);display:flex;align-items:center;justify-content:center;background:#262033;color:#eee;border:1px solid #6a4a52;border-radius:6px;font:bold clamp(18px,5.5vw,30px) Arial;text-transform:uppercase}
+.key.act{background:#8a2a2a}.key.nx{outline:3px solid #ff9a3c;background:#5a3a1a}
+#rot{position:fixed;inset:0;z-index:20;background:#05060a;align-items:center;justify-content:center;text-align:center;font-size:20px;padding:2em}
+@media (orientation:landscape) and (max-height:480px){body.tm #rot{display:flex}}
+</style></head><body>
+<div id="bar"><button id="skip" class="btn" onclick="goMenu()">Skip</button><button id="mute" class="btn" onclick="toggleMute()">Voice: On</button><button id="mus" class="btn" onclick="toggleMusic()">Music: On</button><input id="mvol" type="range" min="0" max="1" step="0.05" value="0.5" title="Music volume" oninput="setMVol(this.value)" style="width:64px;margin:0 4px"><button id="kbbtn" class="btn" onclick="setTM(!TM)">Touch keys</button><button id="lvbtn" class="btn" onclick="toggleLv()">Levels &#9776;</button><div id="lvmenu"></div></div>
+<div id="hud"><div id="h1"><b id="hlv"></b><span id="htm"></span></div><div id="h2"><div class="hb"><i id="hhp"></i><span id="hhpt"></span></div><div class="hb e"><i id="hen2"></i><span id="hent"></span></div></div><div id="hinfo"></div></div>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<div id="kb"></div>
+<div id="ui"></div>
+<div id="rot">Please turn your phone upright (portrait) to play Shadow Ninja.</div>
+<script>
+'use strict';
+/* ================= DATA (edit freely; engine is below) ================= */
+const WEAPONS=["Katana","Shuriken","Bow","Ice Sword","Spiked Mace","Twin Blades","Chain Hook","Lightning Sword","Smoke Bomb","Emperor's Blade"];
+// Characters: name, body color, scale. Optional PNGs: characters/<key>.png
+const SPR={
+ kael:{name:'KAEL',col:'#151515',s:1.35},mira:{name:'MIRA',col:'#8d7d68',s:1.3},ria:{name:'RIA',col:'#c42a2a',s:1},
+ vorn:{name:'VORN',col:'#0c0c10',s:1.7},kalbhairav:{name:'KALBHAIRAV',col:'#6a2424',s:1.7},vajra:{name:'VAJRA',col:'#2a4a7a',s:1.65},
+ raktaraj:{name:'RAKTARAJ',col:'#111',s:1.7},thug:{name:'THUG',col:'#262626',s:1.3},smuggler:{name:'SMUGGLER',col:'#8a6a34',s:1.3},
+ snow_warrior:{name:'SNOW WARRIOR',col:'#eef3f7',s:1.3},cyborg:{name:'CYBORG',col:'#2f6f7f',s:1.35},guard:{name:'GUARD',col:'#6f7a3a',s:1.35}};
+const BOSS=['kalbhairav','vajra','raktaraj','vorn'];
+// Voice lines (short "barks", several variants each). i=intro, a=attack, h=hurt, d=defeat; Kael also: w=win, lo=low health, lose
+const LINES={
+ kael:{i:["Where is my daughter?","Tell me where Ria is. Now.","Step aside. This is your last warning.","I put my blade down for her. Don't make me pick it up.","Every one of you leads me closer to Vorn."],a:["For Mira!","Hold on, Ria!","Not today.","Stay down!","This is for my family!"],h:["Argh! Keep going...","Not enough!","I have endured worse.","Ria is waiting. I can't stop."],w:["Is that all you have? Get up and fight me!","Run, coward! I am coming for Vorn!","Your master sent you to die. Now go and tell him!","You are nothing without your swords, dogs!"],lo:["Stay awake, Kael... for Ria.","Not like this... not yet."],lose:["No... Ria... forgive me...","I can't fail you now..."]},
+ thug:{i:["Boss wants you back, assassin.","One quiet man, and we can't take him? Get him!"],h:["Ugh!","He's fast!","Somebody help me!"],a:["Take this!","Got you!","You're coming with us!"],d:["Tell Vorn... I tried.","I just wanted my pay..."]},
+ smuggler:{i:["Nobody passes my cove!","This route isn't free, ninja."],h:["Ow! My bag!","Dirty fighter!","That's coming out of your pocket!"],a:["Pay the toll!","Cheap trick!","Pocket sand!"],d:["Take the cargo... just stop.","The ledger... it points north."]},
+ snow_warrior:{i:["The mountain buries everyone who climbs it.","Turn back. The cold is merciful. I am not."],h:["Ice cracks!","Cold... so cold!","My blade is frozen!"],a:["Winter takes you!","Freeze!","Feel the frost!"],d:["The snow... forgives."]},
+ guard:{i:["Halt! None pass Vorn's gate!","Orders are orders. Turn back!"],h:["Hold the line!","Argh!","Brace your shield!"],a:["Spear strike!","Back off!","Not one step further!"],d:["The gate... falls.","Forgive me, captain..."]},
+ cyborg:{i:["Target acquired. Beginning elimination.","Threat level: critical."],h:["Damage detected.","Armor failing.","Recalculating..."],a:["Firing.","Executing strike.","Resistance is inefficient."],d:["System... failure.","Shutting... down..."]},
+ kalbhairav:{i:["My mace has crushed better men than you!","This mountain is my throne, ninja!"],h:["Hrraagh!","You dare?!","Is that all you have?"],a:["Feel my weight!","Crumble!","Break like the rest!"],d:["The mountain... falls.","Vorn will not forgive this..."]},
+ vajra:{i:["Let my blade test your courage!","They say you were the best. Prove it."],h:["Impossible!","Hmph! Lucky.","You're quick..."],a:["Too slow!","Steel sings!","Dance, Kael!"],d:["Vorn... will avenge me.","A worthy... opponent."]},
+ raktaraj:{i:["Kneel before the Emperor's Blade!","Vorn's throne is not for deserters!"],h:["You are no common killer!","Insolent!","Impressive... for a deserter."],a:["Bow down!","Royal wrath!","The crown does not bend!"],d:["My lord... forgive me.","The crown... is heavy..."]},
+ vorn:{i:["Come back, Kael. You were born for this.","I gave you everything. I only asked for loyalty."],h:["You were my best!","Foolish boy!","Still fast. Still mine."],a:["Remember your oath!","You belong to me!","You cannot outrun what you are!"],d:["I only wanted... my best blade back."]}};
+// Kael's personal answer to each boss
+const KR={kalbhairav:"Mountains fall, Kalbhairav. So will you.",vajra:"I have no quarrel with your sword. Only with your master.",raktaraj:"Crowns mean nothing to me. Move.",vorn:"Give me my daughter, Vorn."};
+// Word tiers (levels 1-5, 6-10, 11-15, 16-20, 21-25)
+const TIERS=[
+ "cat sun jump fire rain wind moon star leaf rock sand wolf bird fish tree road door lamp snow gold iron night dark path wave hawk bone claw mist".split(' '),
+ "shadow blade storm hunter silent dagger ninja ember river thunder mirror cobra falcon tiger arrow temple spirit bridge anchor desert island forest sunset raven lantern castle dragon hidden vortex".split(' '),
+ "shuriken mountain phantom assassin darkness warrior vengeance whisper moonlight crossbow lightning guardian fortress midnight scimitar nightfall wildfire conquest avalanche treasure labyrinth blizzard sentinel kingdom survivor shipwreck cathedral hurricane lanterns".split(' '),
+ "dragonfire lieutenant syndicate thunderbolt battlefield shadowland mercenary unbreakable commander retribution blacksmith maelstrom nightmares conspiracy stormfront undefeated vigilante executioner wasteland frostbitten catastrophe bodyguard smugglers tormentor brotherhood treachery".split(' '),
+ "annihilation sovereignty unforgiving relentlessness indestructible extraordinary overwhelming retaliation inescapable vengefulness insurrection disappearance unstoppable condemnation uncompromising determination transcendent subjugation magnificence unconquerable catastrophic interrogation displacement manipulation persecution fearlessness apocalyptic overpowering invincibility unrelenting obliteration".split(' ')];
+const USE={},COMP=new Set(); // USE counts how often each word was dealt; COMP marks generated compound words
+(function(){
+ const X0="cave hill pond ash bow dust rope coal reed oak sky tide fang wing flame spear ridge frost cliff bolt mask roof bell sword glow gate".split(' ');
+ const X1="spear sword armor cloak scarf steel flame ghost venom viper cliff stone tunnel jungle market harbor rocket banner candle crystal danger enemy escape feather fierce garden hammer hollow impact journey kettle ladder legend marble mighty nature oracle patrol pirate prince quiver rebel scroll signal silver stealth strike summit terror trader trophy valley vessel wander winter wisdom wizard yonder zealot".split(' ');
+ TIERS[0]=[...new Set(TIERS[0].concat(X0))];TIERS[1]=[...new Set(TIERS[1].concat(X1))];
+ const A="shadow thunder silver frozen ghost iron storm night raven dragon viper steel stone ember frost grim wolf moon hawk dusk dawn black crimson phantom hollow midnight lightning mountain kingdom ancient eternal savage".split(' ');
+ const B="strike blade walker wraith reaper guard fall hawk forge breaker slayer hunter fire mark song bane born heart lord fang claw gate wing rider shade crown oath bound dancer keeper binder render caller".split(' ');
+ [[2,7,9],[3,9,11],[4,11,15]].forEach(([t,lo,hi])=>{const set=new Set(TIERS[t]);A.forEach(a=>B.forEach(b=>{const w=a+b;if(w.length>=lo&&w.length<=hi&&!set.has(w)){set.add(w);COMP.add(w)}}));TIERS[t]=[...set]});
+})();
+// Deal n words: least-used first, so no word repeats until the whole tier pool has been used.
+function pickWords(t,n){const a=TIERS[t].map(w=>[w,(USE[w]||0)*10+(COMP.has(w)?5:0)+Math.random()]).sort((x,y)=>x[1]-y[1]).slice(0,n).map(x=>x[0]);a.forEach(w=>USE[w]=(USE[w]||0)+1);return shuffle(a)}
+// [title, story, enemy sprites, enemy count, words per enemy, time limit (s), background]
+const LV=[
+["The Quiet Home","Kael quit the assassin's life for Mira and little Ria. Vorn sent thugs to drag him back, and now his home is silent. Bare hands, first trail.",['thug'],2,3,60,'village'],
+["River of Whispers","The thugs fled along the river path. Kael takes up his old katana.",['thug'],3,3,60,'river'],
+["Bamboo Hollow","Through the bamboo, Kael finds a small red ribbon. Ria was here.",['thug'],3,4,65,'forest'],
+["Dead End Road","The trail splits. Every thug he stops knows one name: Vorn.",['thug'],4,3,70,'village'],
+["The Kidnappers","The camp of the men who took Ria. Her doll lies in the dirt.",['thug'],5,3,75,'city'],
+["Smugglers' Cove","Smugglers moved Ria through this cove. They fight with crowbars and cheap tricks.",['smuggler'],4,4,80,'harbor'],
+["Crates and Crooks","A smuggler's ledger points to a guarded fortress gate.",['smuggler'],5,4,85,'harbor'],
+["Fortress Gate","Guards block the road with shields up and spears out.",['guard'],5,4,90,'fortress'],
+["Frozen Pass","A white storm hides the pass, and white-clad warriors hide in it.",['snow_warrior'],6,3,90,'mountain'],
+["Lieutenant Kalbhairav","Kalbhairav swings his heavy mace across the mountain road. Only one will pass.",['kalbhairav'],1,14,100,'mountain'],
+["Neon Casino","A casino where Vorn's money flows. Guards and thugs protect the vault.",['guard','thug'],5,4,95,'city'],
+["The Moving Train","A clue says Ria was moved by rail. Kael fights from car to car.",['guard','thug'],6,4,100,'desert'],
+["Desert Fortress","A fortress rises from the dunes, heat shimmering over its walls.",['thug','smuggler'],6,4,100,'desert'],
+["Sand Docks","Smugglers and thugs unload cargo under the burning sun.",['thug','smuggler'],7,3,100,'harbor'],
+["Back Alleys","The alleys twist toward a secret lab. The thugs here are desperate.",['thug','smuggler'],7,3,100,'city'],
+["Secret Laboratory","Cyborgs with metal arms and cold eyes guard the lab.",['cyborg','guard'],5,4,105,'fortress'],
+["Harbor of Steel","Cyborgs and guards watch over the cranes in the fog.",['cyborg','guard'],6,4,105,'harbor'],
+["Gate of Vorn","The inner gate looms. Beyond it, Vorn's lieutenants wait.",['cyborg','guard'],6,4,110,'fortress'],
+["Lieutenant Vajra","Vajra and his double-edged sword wait at the storm bridge.",['vajra'],1,18,110,'storm'],
+["Neon City","A city drowned in rain. Guards, cyborgs and thugs fill every street.",['guard','cyborg','thug'],6,4,110,'city'],
+["Underground Tunnel","Torches flicker down here, and boots echo in the dark.",['guard','cyborg','thug'],7,3,110,'fortress'],
+["Storm Bridge","Wind howls across the bridge. One slip, and the canyon waits.",['guard','cyborg','thug'],7,3,115,'storm'],
+["The Final Palace","Banners, torches and a hundred watching eyes. Vorn is close.",['guard','cyborg','thug'],8,3,120,'palace'],
+["Warlord Raktaraj","Raktaraj, Vorn's right hand, guards the throne room with the Emperor's Blade.",['raktaraj'],1,16,115,'palace'],
+["Vorn","Vorn stands before Ria's cage. \"Come back to me, Kael.\" Kael answers with his blade.",['vorn'],1,20,120,'palace']];
+const LEVELS=LV.map((a,i)=>({title:a[0],story:a[1],sprites:a[2],enemy:[...new Set(a[2].map(t=>SPR[t].name))].join(' & '),
+ count:a[3],words:a[4],time:a[5],weapon:i==0?'Bare Hands':WEAPONS[Math.min(i-1,9)],wi:i==0?-1:Math.min(i-1,9),bg:a[6],tier:Math.floor(i/5)}));
+
+/* ================= ENGINE ================= */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),W=960,H=540,GY=410,DT=1/60,UI=document.getElementById('ui'),SKIP=document.getElementById('skip');
+let TM=false,BS=1,state='menu',T=0,cineT=0,endT=0,S=null,progress=0; // progress is kept in memory only (resets on page reload)
+let totals={chars:0,keys:0,ok:0,miss:0,time:0};
+const IMG={};['kael','mira','ria','vorn','kalbhairav','vajra','raktaraj','thug','smuggler','snow_warrior','cyborg','guard'].forEach(k=>{
+ const im=new Image();im.onload=()=>IMG[k]=im;im.src='characters/'+k+'.png';}); // missing files are ignored (onerror never fatal)
+const rnd=k=>{const x=Math.sin(k*127.1)*43758.5453;return x-Math.floor(x)};
+const ui=h=>{UI.innerHTML=h?'<div class="panel">'+h+'</div>':''};
+// Audio: created only after first user input
+// Phones only allow audio after a real "activation" gesture (finger lifted / click), not on touch-down.
+// So we create + resume the audio context on every gesture, and unlock speech and iOS playback once.
+let AC,UNL=false;
+function initAudio(e){
+ try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();
+  if(!UNL&&(!e||e.type!=='pointerdown')){UNL=true;
+   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(x){} // iOS: play even with the silent switch on (iOS 16.4+)
+   const b=AC.createBuffer(1,1,22050),so=AC.createBufferSource();so.buffer=b;so.connect(AC.destination);so.start(0);
+   try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(x){}}}catch(x){}}
+function sfx(f,d=.08,ty='square',v=.04){try{if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v*2.5;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+
+/* ---------- Background music (Web Audio synth, no audio files) ---------- */
+// Notes are scheduled slightly ahead of time. initAudio() resumes the audio context on every tap, which Android needs.
+let MG=null,MUSIC=true,MVOL=.5,MTRACK=null,MS=0,MNEXT=0,NB=null;
+const mid=m=>440*Math.pow(2,(m-69)/12);
+const TRACKS={
+ intro:{bpm:56,len:16,mel:[0,64,0,62,60,0,57,0,0,60,0,62,64,0,0,0],bass:[45,0,0,0,41,0,0,0,43,0,0,0,40,0,0,0],pad:[[57,60,64],[53,57,60],[48,52,55],[52,55,59]],wave:'sine',mv:.1},
+ menu:{bpm:72,len:16,mel:[0,72,0,69,0,67,0,64,0,62,0,67,0,69,0,0],bass:[45,0,0,0,0,0,40,0,0,0,0,0,0,0,0,0],pad:[[57,62,64],[55,60,64]],wave:'triangle',mv:.07},
+ fight:{bpm:110,len:8,drum:'x.hxs.hx',mel:[0,57,0,60,0,57,0,56],bass:[45,45,0,45,44,0,45,0],wave:'square',mv:.05,bv:.09},
+ boss:{bpm:132,len:8,drum:'xxhxsxhx',mel:[0,56,0,57,0,53,0,52],bass:[33,33,36,33,31,31,34,31],wave:'sawtooth',mv:.035,bv:.1,cut:1400},
+ win:{bpm:120,len:6,once:1,mel:[60,64,67,72,76,84],wave:'triangle',mv:.12},
+ lose:{bpm:64,len:5,once:1,mel:[57,53,50,45,0],wave:'triangle',mv:.1},
+ ending:{bpm:84,len:16,mel:[0,60,0,64,0,67,0,72,0,71,0,67,0,64,0,67],bass:[36,0,0,0,43,0,0,0,41,0,0,0,36,0,0,0],pad:[[48,52,55],[53,57,60],[55,59,62],[48,52,55]],wave:'triangle',mv:.08}};
+function mBase(){return MUSIC?MVOL*.5:0}
+function mTone(f,t,d,type,v,cut){const o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=cut||1600;
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(fl);fl.connect(g);g.connect(MG);o.start(t);o.stop(t+d+.05)}
+function mKick(t,v){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(MG);o.start(t);o.stop(t+.3)}
+function mNoise(t,d,v,hp){if(!NB){NB=AC.createBuffer(1,AC.sampleRate*.5|0,AC.sampleRate);const a=NB.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
+ const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='highpass';f.frequency.value=hp;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f);f.connect(g);g.connect(MG);s.start(t,Math.random()*.3);s.stop(t+d)}
+function playTrack(name,bpm){MTRACK=Object.assign({},TRACKS[name]);if(bpm)MTRACK.bpm=bpm;MS=0;MNEXT=0}
+function schedule(){
+ if(!AC||AC.state!=='running'||!MTRACK)return;
+ if(!MG){MG=AC.createGain();MG.gain.value=mBase();MG.connect(AC.destination)}
+ const tr=MTRACK,sd=60/tr.bpm/2,seg=tr.pad?tr.len/tr.pad.length:1;
+ if(MNEXT<AC.currentTime)MNEXT=AC.currentTime+.05;
+ while(MNEXT<AC.currentTime+.15&&MTRACK===tr){
+  if(tr.once&&MS>=tr.len){MTRACK=null;break}
+  const s=MS%tr.len,t=MNEXT;
+  if(tr.mel[s])mTone(mid(tr.mel[s]),t,sd*1.6,tr.wave,tr.mv,tr.cut||2200);
+  if(tr.bass&&tr.bass[s])mTone(mid(tr.bass[s]),t,sd*.9,'sawtooth',tr.bv||.07,tr.cut||450);
+  if(tr.drum){const c=tr.drum[s];if(c==='x')mKick(t,.6);else if(c==='h')mNoise(t,.04,.1,7000);else if(c==='s')mNoise(t,.14,.3,1500)}
+  if(tr.pad&&s%seg===0)tr.pad[s/seg].forEach(m=>mTone(mid(m),t,sd*seg*1.05,'sine',tr.mv*1.3,900));
+  MS++;MNEXT+=sd}
+}
+function toggleMusic(){MUSIC=!MUSIC;if(MG&&AC)MG.gain.setTargetAtTime(mBase(),AC.currentTime,.1);document.getElementById('mus').textContent='Music: '+(MUSIC?'On':'Off')}
+function setMVol(v){MVOL=+v;if(MG&&AC)MG.gain.setTargetAtTime(mBase(),AC.currentTime,.05)}
+// Music dips while a character speaks, then comes back up.
+function duck(u){if(!MG||!AC)return;const up=()=>{if(MG&&AC)MG.gain.setTargetAtTime(mBase(),AC.currentTime,.3)};MG.gain.setTargetAtTime(mBase()*.35,AC.currentTime,.08);u.onend=up;u.onerror=up;setTimeout(up,12000)}
+
+const NOVOICE='Your phone has no text-to-speech voice. Install Google Speech Services and set it under Settings &gt; Language &gt; Text-to-speech output.';
+// Voice test: every character says one line, so the differences can be heard.
+function voiceTest(){
+ if(!VLIST.length){ui('<h2>Voice test</h2><p class="bad">'+NOVOICE+'</p><button class="btn primary" onclick="goMenu()">Back</button>');return}
+ const VT=[['kael','My name is Kael. I am coming for Ria.'],['mira','Ria, sleep now. Mama is right here.'],['ria','Papa, are you coming back soon?'],['vorn','Come back, Kael. You were born for this.'],['kalbhairav','My mace has crushed better men than you!'],['vajra','Let my blade test your courage!'],['raktaraj','Kneel before the Emperor’s Blade!'],['thug','Boss wants you back, assassin.'],['smuggler','Nobody passes my cove!'],['snow_warrior','Turn back. The cold is merciful.'],['cyborg','Target acquired. Beginning elimination.'],['guard','Halt! None pass Vorn’s gate!']];
+ VT.forEach(([k,s])=>say(k,s,'calm',2));
+}
+
+/* ---------- Voiceover (browser speech synthesis) ---------- */
+// Each character has its own pitch/rate; emotion adds [pitch, rate, volume] changes.
+let MUTE=false,VLIST=[],VMAP={};
+// Delivery per character. Pitch is only used on voices that allow it (Edge "Natural"/"Online" and Google voices ignore pitch),
+// so character identity comes mainly from choosing a different voice for each one.
+const VOICE={kael:{p:.95,r:1},mira:{p:1.05,r:.9},ria:{p:1.35,r:1.05},vorn:{p:.6,r:.85},kalbhairav:{p:.55,r:.84},vajra:{p:1.15,r:1.12},raktaraj:{p:.7,r:.9},thug:{p:.8,r:1.12},smuggler:{p:.85,r:1.1},snow_warrior:{p:.75,r:.95},cyborg:{p:.88,r:.84},guard:{p:.9,r:.95}};
+// emotion: [pitch offset, rate offset, volume]. Kept small so speech stays natural.
+const EMO={angry:[.05,.08,1],sad:[-.05,-.15,.7],cold:[-.08,-.1,.85],shout:[.1,.12,1],pain:[.12,.05,1],calm:[0,0,.9],fear:[.15,.12,.9]};
+const IC={angry:'\u{1F4A2}',shout:'\u{1F4A2}',pain:'\u{1F4A5}',sad:'\u{1F4A7}',fear:'\u{1F631}',cold:'\u2744'};
+const BAD=/albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|espeak|eloquence/i; // novelty / low quality voices
+const FEM=/zira|female|samantha|hazel|susan|heera|aria|jenny|karen|moira|tessa|fiona|victoria|libby|sonia|natasha|catherine|linda|allison|ava|serena|kate|veena|sara|emma|neerja|clara|michelle|emily|jane|nancy|elsie|leah|mia|molly|olivia|ana\b/i;
+const vScore=v=>/Natural|Online/i.test(v.name)?10:/Google/i.test(v.name)?6:/Microsoft/i.test(v.name)?4:v.localService?2:0; // neural voices first
+const canPitch=v=>v&&!/Natural|Online|Google/i.test(v.name);
+// Pick the best distinct voice per role: hero, villains (all different from the hero), the mother and the child.
+function assignVoices(){const L=VLIST.filter(v=>!BAD.test(v.name)).sort((a,b)=>vScore(b)-vScore(a)),M=L.filter(v=>!FEM.test(v.name)),F=L.filter(v=>FEM.test(v.name));
+ const hero=M.find(v=>/en-(US|IN)/.test(v.lang))||M[0]||L[0];VMAP.kael=hero;
+ let vill=M.filter(v=>v!==hero);if(!vill.length)vill=L.filter(v=>v!==hero);if(!vill.length)vill=[hero];
+ ['vorn','kalbhairav','raktaraj','vajra','cyborg','guard','thug','smuggler','snow_warrior'].forEach((k,i)=>VMAP[k]=vill[i%vill.length]);
+ const fe=F.length?F:L.filter(v=>v!==hero);VMAP.mira=fe.find(v=>/Aria|Jenny|Neerja|Sonia|Libby/.test(v.name))||fe[0]||hero;VMAP.ria=fe.find(v=>/Ana\b/.test(v.name))||fe.find(v=>v!==VMAP.mira)||VMAP.mira}
+function loadVoices(){try{VLIST=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));assignVoices()}catch(e){}}
+try{speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}catch(e){}
+// Punctuation drives natural pauses and stress in the speech engine.
+function shape(t,emo){if(emo==='sad')return t.replace(/,/g,'...').replace(/\.$/,'...');if(emo==='shout'||emo==='angry'||emo==='pain')return t.replace(/[.?!]+$/,'')+'!';if(emo==='fear')return t.replace(/[.!]*$/,'!!');return t}
+// A soft breath/gasp sound under pain and fear lines (no synthetic "voice").
+function breath(emo){if(!AC||(emo!=='pain'&&emo!=='fear'))return;try{const n=AC.sampleRate*.14|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const so=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();so.buffer=b;f.type='bandpass';f.frequency.value=emo==='fear'?1800:600;g.gain.value=.1;so.connect(f);f.connect(g);g.connect(AC.destination);so.start()}catch(e){}}
+// mode 0: skip if already speaking, 1: interrupt, 2: queue
+function say(who,text,emo,mode){if(MUTE||!window.speechSynthesis)return;
+ try{const ss=speechSynthesis;if(!VLIST.length)loadVoices();if(mode===1)ss.cancel();else if(!mode&&ss.speaking)return;
+  const vo=VMAP[who],v=VOICE[who]||VOICE.thug,e=EMO[emo]||EMO.calm,u=new SpeechSynthesisUtterance(shape(text,emo));
+  if(vo){u.voice=vo;u.lang=vo.lang}else u.lang='en-US';
+  u.pitch=(!vo||canPitch(vo))?Math.min(2,Math.max(.2,v.p+e[0])):1;u.rate=Math.min(1.4,Math.max(.6,v.r+e[1]));u.volume=e[2];
+  ss.speak(u);breath(emo);duck(u)}catch(x){}}
+function toggleMute(){MUTE=!MUTE;try{speechSynthesis.cancel()}catch(e){}document.getElementById('mute').textContent='Voice: '+(MUTE?'Off':'On')}
+function pick(a){return Array.isArray(a)?a[Math.random()*a.length|0]:a}
+function curE(){return S.enemies[Math.min(S.cur,S.enemies.length-1)]}
+// who: 'k' Kael, 'e' front enemy, 'r' Ria in the cage. Shows a speech bubble and speaks the line.
+function talk(who,line,emo,mode){const type=who==='k'?'kael':who==='r'?'ria':curE().type;S.bub={who,text:line,emo,t:2.4};say(type,line,type==='cyborg'&&emo!=='pain'?'cold':emo,mode)}
+function bubble(x,y,text,emo){ctx.save();const k=BS,h=34*k;ctx.font='bold '+17*k+'px Arial';text=(IC[emo]?IC[emo]+' ':'')+text;const w=ctx.measureText(text).width+26*k,hot=emo==='angry'||emo==='shout'||emo==='pain';x=Math.max(w/2+8,Math.min(W-w/2-8,x));y=Math.max(y,h+(TM?8:80));ctx.fillStyle=hot?'#fff0ec':emo==='sad'?'#e8eefc':'#f4f4f4';ctx.strokeStyle=hot?'#c22':'#456';ctx.lineWidth=3;ctx.fillRect(x-w/2,y-h+4,w,h);ctx.strokeRect(x-w/2,y-h+4,w,h);ctx.beginPath();ctx.moveTo(x-8*k,y+4);ctx.lineTo(x,y+16*k);ctx.lineTo(x+8*k,y+4);ctx.fill();ctx.fillStyle='#111';ctx.textAlign='center';ctx.fillText(text,x,y-.25*h);ctx.restore()}
+
+/* ---------- Characters ---------- */
+// Design rules (from research): strong silhouette per role (wide = tank, slim = fast, round = smuggler), one dominant color + one accent, dark outline.
+const ACC={kael:'#8a1c1c',thug:'#666',smuggler:'#4a2c0e',snow_warrior:'#9cc9e8',cyborg:'#44ffff',guard:'#c8b84a',kalbhairav:'#c8a040',vajra:'#7ab4ff',raktaraj:'#d4a017'};
+const TW={kael:15,thug:15,smuggler:19,snow_warrior:17,cyborg:20,guard:21,kalbhairav:26,vajra:16,raktaraj:22,vorn:17,mira:15};
+function drawChar(type,x,y,s,o={}){
+ ctx.save();ctx.translate(x,y);ctx.scale(s*(o.flip?-1:1),s);if(!o.sil){ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(0,0,28,6,0,0,7);ctx.fill()}if(o.rot)ctx.rotate(o.rot);if(o.lean)ctx.rotate(o.lean);
+ const im=IMG[type];
+ if(im&&!o.sil){const h=125,w=h*im.naturalWidth/im.naturalHeight;if(o.flash==='#fff')ctx.filter='brightness(3)';else if(o.flash)ctx.filter='sepia(1) saturate(6) hue-rotate(-40deg)';ctx.drawImage(im,-w/2,-h,w,h);ctx.filter='none'}
+ else figure(type,o);
+ ctx.restore();
+ if(o.name){ctx.fillStyle='#fff';ctx.font='bold '+14*BS+'px Arial';ctx.textAlign='center';ctx.fillText(SPR[type].name,x,y-135*s-6)}
+}
+function figure(type,o){
+ const P=SPR[type],c=o.flash||P.col,sk=o.flash||'#e3b890',t=o.t||0,bob=Math.sin(t*4)*1.5,sw=o.sw||0,at=o.atk||0;
+ const F=(col,x,y,w,h)=>{if(!o.sil&&w>=5&&h>=5){ctx.fillStyle='#08080e';ctx.fillRect(x-1.5,y-1.5,w+3,h+3)}ctx.fillStyle=o.flash||col;ctx.fillRect(x,y,w,h)};
+ const wk=o.walk?Math.sin(t*10)*6:(sw+Math.abs(at))*5+Math.sin(t*2.5)*1.2,tw=TW[type]||17;
+ F(type==='kael'?'#151515':c,-14+wk,-42,11,42);F(type==='kael'?'#151515':c,3-wk,-42,11,42);
+ F('#0a0a0a',-16+wk,-5,15,5);F('#0a0a0a',2-wk,-5,15,5); // boots
+ if(type==='kael'){const w=Math.sin(t*5)*5+(o.walk?4:0)+sw*10;ctx.fillStyle=o.flash||'#a3202a';ctx.beginPath();ctx.moveTo(-8,-98+bob);ctx.lineTo(-40-w,-92+bob+w*.3);ctx.lineTo(-32-w*.6,-84+bob);ctx.lineTo(-6,-90+bob);ctx.fill();ctx.beginPath();ctx.moveTo(-10,-96+bob);ctx.lineTo(-34-w,-78+bob);ctx.lineTo(-26-w*.7,-74+bob);ctx.lineTo(-8,-90+bob);ctx.fill()} // flowing red scarf
+ // back items
+ if(type==='smuggler'){F('#7a4a1a',-32,-88,17,28)}
+ if(type==='vajra'){F('#1a2a4a',-26,-94,12,62)}
+ if(type==='guard'){ctx.fillStyle=o.flash||'#4a5a8a';ctx.beginPath();ctx.ellipse(-26,-66,10,26,0,0,7);ctx.fill()}
+ // torso
+ if(type==='vorn'||type==='raktaraj'){ctx.fillStyle=o.flash||c;ctx.beginPath();ctx.moveTo(-18,-92);ctx.lineTo(18,-92);ctx.lineTo(type==='vorn'?24:26,-4);ctx.lineTo(type==='vorn'?-24:-26,-4);ctx.fill();
+  if(type==='raktaraj'){F('#a11',-19,-92,19,88);F('#d4a017',-19,-70,38,4)}}
+ else if(type==='ria'){F(c,-9,-80,18,22);ctx.fillStyle=o.flash||c;ctx.beginPath();ctx.moveTo(-9,-62);ctx.lineTo(9,-62);ctx.lineTo(22,-30);ctx.lineTo(-22,-30);ctx.fill()}
+ else{F(c,-tw,-92+bob,tw*2,52);F(ACC[type]||'#444',-tw,-52+bob,tw*2,5);if(tw>19){ctx.fillStyle=o.flash||ACC[type]||'#555';[-tw,tw].forEach(px=>{ctx.beginPath();ctx.arc(px,-90+bob,9,0,7);ctx.fill()})}}
+ if(type==='snow_warrior'){F('#9cc9e8',-17,-94,34,6);F('#9cc9e8',-1,-76,2,14);F('#9cc9e8',-7,-70,14,2)}
+ if(type==='cyborg'){F('#445',-10,-86,20,14)}
+ if(type==='kalbhairav'){F('#3a1a1a',-24,-96,48,10)}
+ if(type==='raktaraj'){F('#d4a017',-24,-96,48,8)}
+ // head
+ ctx.fillStyle=type==='kael'?(o.flash||'#111'):sk;ctx.beginPath();ctx.arc(0,-106+bob,14,0,7);ctx.fill();if(!o.sil){ctx.lineWidth=2;ctx.strokeStyle='#08080e';ctx.stroke()}
+ if(type==='kael'){F(sk,-10,-111+bob,20,5);F('#111',-5,-110+bob,3,3);F('#111',3,-110+bob,3,3);F('#8a1c1c',-15,-118+bob,30,4);F('#8a1c1c',-22,-118+bob,8,3)}
+ else{F('#fff',0,-110+bob,6,5);F('#fff',7,-110+bob,6,5);F('#111',3,-109+bob,3,3);F('#111',10,-109+bob,3,3)}
+ // facial emotion + talking mouth
+ if(o.emo==='angry'||o.emo==='shout'){ctx.strokeStyle='#000';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-1,-116+bob);ctx.lineTo(5,-112+bob);ctx.moveTo(6,-112+bob);ctx.lineTo(12,-116+bob);ctx.stroke()}
+ if(o.emo==='pain'||o.emo==='fear'){F(sk,-8,-112+bob,22,8);ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-6,-111+bob);ctx.lineTo(-1,-108+bob);ctx.lineTo(-6,-105+bob);ctx.moveTo(12,-111+bob);ctx.lineTo(7,-108+bob);ctx.lineTo(12,-105+bob);ctx.stroke()}
+ if(o.emo==='sad'){F('#7bf',6,-100+bob+((t*40)%10),2,4)}
+ if(o.talk&&type!=='kael'){ctx.fillStyle='#4a0f0f';ctx.beginPath();ctx.ellipse(9,-98+bob,3,1.5+Math.abs(Math.sin(t*18))*3,0,0,7);ctx.fill()}
+ if(type==='thug'){F('#111',-15,-120+bob,30,7);F('#111',-1,-101+bob,16,6)}
+ if(type==='snow_warrior'){tri(-16,-100+bob,0,-128+bob,16,-100+bob,'#dbe8f2')}
+ if(type==='smuggler'){F('#5a3a1a',-15,-123+bob,30,9);F('#5a3a1a',2,-116+bob,19,4)}
+ if(type==='guard'){F('#566',-15,-123+bob,30,10);tri(-2,-123+bob,6,-140+bob,14,-123+bob,'#b02a2a')}
+ if(type==='cyborg'){F('#f22',3,-109+bob,9,3)}
+ if(type==='vorn'){F('#999',-14,-122+bob,28,8);F('#111',0,-113+bob,13,2);F('#111',6,-111+bob,0,0);F('#8a6a1a',-3,-98+bob,16,4)}
+ if(type==='mira'){F('#2a1a14',-15,-122+bob,30,10);F('#2a1a14',-17,-118,6,36);F('#a55',3,-98+bob,6,2)}
+ if(type==='ria'){F('#2a1a14',-14,-122+bob,28,8);ctx.fillStyle=o.flash||'#2a1a14';[-16,16].forEach(px=>{ctx.beginPath();ctx.arc(px,-108,5,0,7);ctx.fill()})}
+ if(type==='raktaraj'){ctx.fillStyle=o.flash||'#d4a017';ctx.beginPath();ctx.moveTo(-14,-118);ctx.lineTo(-14,-134);ctx.lineTo(-7,-125);ctx.lineTo(0,-136);ctx.lineTo(7,-125);ctx.lineTo(14,-134);ctx.lineTo(14,-118);ctx.fill();F('#a11',-14,-121,28,3)}
+ // arms
+ const hx=22+sw*14+at*18,hy=-64-sw*10+(at<0?at*40:0);
+ ctx.lineCap='round';const arms=[[-12,-84,-17-(sw+at)*9+Math.sin(t*2.5)*2,-58-(sw+at)*6],[13,-84,hx,hy]];
+ if(!o.sil){ctx.lineWidth=11;ctx.strokeStyle='#08080e';arms.forEach(a=>{ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(a[2],a[3]);ctx.stroke()})}
+ ctx.lineWidth=8;ctx.strokeStyle=o.flash||(type==='cyborg'?'#9ab':c);arms.forEach(a=>{ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(a[2],a[3]);ctx.stroke()});
+ ctx.fillStyle=sk;ctx.beginPath();ctx.arc(hx,hy,5,0,7);ctx.fill();
+ ctx.save();ctx.translate(hx,hy);
+ if(type==='kael')drawWeapon(o.w,sw,t);
+ else{ctx.rotate(-.5+at*1.7);prop(type,F)}
+ ctx.restore();
+}
+function prop(type,F){
+ const poly=(col,pts)=>{ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.fill()};
+ if(type==='thug'){F('#ccd',0,-2,18,4)}
+ if(type==='smuggler'){F('#777',0,-2,26,3)}
+ if(type==='snow_warrior'){F('#cfe9ff',0,-2,28,4)}
+ if(type==='cyborg'){F('#4ff',0,-2,32,3)}
+ if(type==='guard'){F('#8a6a3a',-12,-2,74,3);poly('#ccd',[[62,-5],[76,-.5],[62,4]])}
+ if(type==='kalbhairav'){F('#5a3a1a',0,-3,52,6);ctx.fillStyle='#666';ctx.beginPath();ctx.arc(60,0,13,0,7);ctx.fill();for(let a=0;a<6;a++){poly('#999',[[60+Math.cos(a*1.05)*11,Math.sin(a*1.05)*11],[60+Math.cos(a*1.05)*19,Math.sin(a*1.05)*19],[60+Math.cos(a*1.05+.3)*11,Math.sin(a*1.05+.3)*11]])}}
+ if(type==='vajra'){poly('#bcd',[[0,-4],[62,-6],[76,0],[62,6],[0,4]]);F('#789',0,-1,70,2);F('#aa8',-2,-11,5,22)}
+ if(type==='raktaraj'){poly('#e6b422',[[0,-5],[70,-7],[86,0],[70,7],[0,5]]);F('#a11',-3,-10,6,20)}
+ if(type==='vorn'){ctx.strokeStyle='#e6b422';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,6,0,7);ctx.stroke()}
+ if(type==='ria'){ctx.fillStyle='#e8a0b0';ctx.beginPath();ctx.arc(4,-8,5,0,7);ctx.fill();F('#c06080',-1,-4,10,14)}
+}
+// Weapon held in Kael's hand; wi=-1 means bare hands. Swing differs per weapon.
+function drawWeapon(w,sw,t){
+ const SWG=[2.2,1,.4,2,2.6,1.6,1.8,2.2,.6,2.4];
+ if(w<0){ctx.fillStyle='#e3b890';ctx.beginPath();ctx.arc(3,0,6,0,7);ctx.fill();return}
+ ctx.rotate(-.9+sw*SWG[w]);
+ const bl=(len,wd,col,glow)=>{ctx.shadowColor=glow||'transparent';ctx.shadowBlur=glow?10:0;ctx.fillStyle=col;ctx.fillRect(4,-wd/2,len,wd);ctx.shadowBlur=0;ctx.fillStyle='#3a2a1a';ctx.fillRect(-7,-2.5,12,5);ctx.fillStyle='#bba';ctx.fillRect(3,-6,3,12)};
+ if(w===0)bl(54,3,'#dde');
+ if(w===1){ctx.translate(12,0);ctx.rotate(t*8);ctx.fillStyle='#ccd';ctx.beginPath();for(let i=0;i<8;i++){const r=i%2?4:11;ctx.lineTo(Math.cos(i*.785)*r,Math.sin(i*.785)*r)}ctx.fill()}
+ if(w===2){ctx.strokeStyle='#6a4a22';ctx.lineWidth=3;ctx.beginPath();ctx.arc(8,0,24,-1.25,1.25);ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle='#ddd';ctx.beginPath();ctx.moveTo(15,-22);ctx.lineTo(15,22);ctx.stroke();ctx.fillStyle='#ccc';ctx.fillRect(0,-1,30,2)}
+ if(w===3)bl(56,5,'#a8ecff','#8ef');
+ if(w===4){ctx.fillStyle='#5a3a1a';ctx.fillRect(0,-2.5,36,5);ctx.fillStyle='#777';ctx.beginPath();ctx.arc(43,0,10,0,7);ctx.fill();ctx.fillStyle='#bbb';for(let a=0;a<6;a++){ctx.beginPath();ctx.moveTo(43+Math.cos(a*1.05)*9,Math.sin(a*1.05)*9);ctx.lineTo(43+Math.cos(a*1.05)*16,Math.sin(a*1.05)*16);ctx.lineTo(43+Math.cos(a*1.05+.3)*9,Math.sin(a*1.05+.3)*9);ctx.fill()}}
+ if(w===5){ctx.save();ctx.rotate(-.3);bl(34,3,'#ccd');ctx.restore();ctx.save();ctx.rotate(.3);bl(34,3,'#ccd');ctx.restore()}
+ if(w===6){ctx.fillStyle='#aaa';for(let i=0;i<7;i++){ctx.beginPath();ctx.arc(6+i*6,Math.sin(i+t*5)*2,2.4,0,7);ctx.fill()}ctx.strokeStyle='#ccc';ctx.lineWidth=3;ctx.beginPath();ctx.arc(50,4,7,-2,1.6);ctx.stroke()}
+ if(w===7){ctx.shadowColor='#ff4';ctx.shadowBlur=12;ctx.strokeStyle='#ffe94a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(4,0);for(let i=1;i<8;i++)ctx.lineTo(4+i*8,(i%2?-5:5));ctx.stroke();ctx.shadowBlur=0}
+ if(w===8){ctx.fillStyle='#444';ctx.beginPath();ctx.arc(8,0,8,0,7);ctx.fill();ctx.fillStyle='#fa4';ctx.fillRect(8,-14,2,6);ctx.fillStyle=Math.random()<.5?'#ff0':'#f60';ctx.fillRect(7,-17,4,4)}
+ if(w===9){bl(64,6,'#e6b422','#fd6');ctx.fillStyle='#c22';ctx.fillRect(-3,-3,5,6)}
+}
+
+/* ---------- Backgrounds (drawn with moving 2D shapes) ---------- */
+const PAL={village:['#5aa9e6','#cfe9ff','#4a8a3a'],river:['#6bb7e8','#d6f0ff','#3f7d3a'],forest:['#25402f','#7da58f','#1f3a22'],mountain:['#9db8d6','#e8f2fb','#dfe8f0'],desert:['#e9a65a','#ffe2a6','#c9964e'],harbor:['#6a9ac0','#d8e6ee','#5a5048'],city:['#080a1c','#2a1c4a','#14141e'],storm:['#0d0f18','#3a3f55','#2a2a30'],fortress:['#2a2630','#4a4048','#3a3434'],palace:['#1e1030','#4a2a58','#352a3a']};
+function layer(sp,gap,fn){const o=T*sp,k0=Math.floor(o/gap)-1;for(let k=k0;k*gap-o<W+gap;k++)fn(k*gap-o,k)}
+function cloud(x,y,a){ctx.fillStyle='rgba(255,255,255,'+(a||.8)+')';[[0,0,40,16],[26,-6,30,14],[-26,4,28,12]].forEach(e=>{ctx.beginPath();ctx.ellipse(x+e[0],y+e[1],e[2],e[3],0,0,7);ctx.fill()})}
+function tri(x1,y1,x2,y2,x3,y3,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.fill()}
+function drawBG(type){
+ const p=PAL[type],R=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+ const g=ctx.createLinearGradient(0,0,0,GY);g.addColorStop(0,p[0]);g.addColorStop(1,p[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,GY);
+ if(type==='village'||type==='river'){layer(8,330,(x,k)=>cloud(x,60+rnd(k)*70));ctx.fillStyle='#6a9a5a';ctx.beginPath();ctx.moveTo(0,GY);for(let x=0;x<=W;x+=40)ctx.lineTo(x,GY-60-Math.sin(x*.01)*25);ctx.lineTo(W,GY);ctx.fill()}
+ R(p[2],0,GY,W,H-GY);
+ if(type==='village'){layer(30,190,(x,k)=>{const h=70+rnd(k)*30;R('#b08a5a',x,GY-h,90,h);tri(x-8,GY-h,x+45,GY-h-45,x+98,GY-h,'#8a3a2a');R('#ffd98a',x+35,GY-h+20,20,22)});layer(60,130,(x,k)=>{R('#5a3a1a',x,GY-50,8,50);ctx.fillStyle='#2f7a35';ctx.beginPath();ctx.arc(x+4,GY-62,26+rnd(k)*8,0,7);ctx.fill()})}
+ if(type==='river'){R('#3b8fc4',0,GY-70,W,70);ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;layer(35,70,(x,k)=>{ctx.beginPath();ctx.arc(x,GY-45+rnd(k)*30+Math.sin(T*2+k)*2,10,3.5,6)+ctx.stroke()});layer(70,55,(x,k)=>{ctx.strokeStyle='#2a6a2a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,GY);ctx.lineTo(x+Math.sin(T+k)*4,GY-30-rnd(k)*25);ctx.stroke()})}
+ if(type==='forest'){layer(22,80,(x,k)=>R('#17301c',x,GY-200-rnd(k)*80,22,300));layer(45,95,(x,k)=>{R('#254a2c',x,GY-170-rnd(k)*60,16,300);R('#2f6a38',x-3,GY-120,22,5)});for(let i=0;i<4;i++){ctx.fillStyle='rgba(210,230,220,.13)';ctx.fillRect(((T*12+i*300)%1300)-300,GY-120+i*30,500,40)}}
+ if(type==='mountain'){layer(12,300,(x,k)=>{const h=190+rnd(k)*110;tri(x-120,GY,x+30,GY-h,x+180,GY,'#6b829c');tri(x-20,GY-h+60,x+30,GY-h,x+80,GY-h+60,'#fff')});ctx.fillStyle='#fff';for(let i=0;i<80;i++)ctx.fillRect((i*97.3+Math.sin(T+i)*20+W)%W,(i*53+T*(40+i%5*12))%H,2,2)}
+ if(type==='desert'){ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(720,110,52,0,7);ctx.fill();layer(15,360,(x,k)=>{ctx.fillStyle=k%2?'#d9a85c':'#c98f45';ctx.beginPath();ctx.moveTo(x-180,GY);ctx.quadraticCurveTo(x,GY-110-rnd(k)*40,x+180,GY);ctx.fill()});ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=2;for(let i=0;i<8;i++){ctx.beginPath();ctx.moveTo(0,GY-20-i*10);for(let x=0;x<=W;x+=30)ctx.lineTo(x,GY-20-i*10+Math.sin(x*.05+T*3+i)*3);ctx.stroke()}}
+ if(type==='harbor'){R('#3e7fa8',0,GY-90,W,90);layer(16,340,(x,k)=>{R('#4a3a30',x,GY-110,120,24);tri(x+30,GY-112,x+30,GY-190,x+100,GY-112,'#ece3d0')});ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;layer(40,60,(x,k)=>{ctx.beginPath();ctx.arc(x,GY-30+Math.sin(T*2+k)*3,12,3.6,5.8);ctx.stroke()});layer(60,170,(x,k)=>{R('#8a6a3a',x,GY-34,40,34);R('#6a4a22',x,GY-20,40,3)})}
+ if(type==='city'){layer(14,120,(x,k)=>{const h=130+rnd(k+9)*160;R('#10122a',x,GY-h,100,h)});layer(26,110,(x,k)=>{const h=110+rnd(k)*190;R('#191a36',x,GY-h,92,h);for(let r=0;r<h-20;r+=22)for(let c=8;c<80;c+=22){if(rnd(k*31+r+c)>.45){ctx.fillStyle=rnd(r+c+k)>.5?'#ffd98a':'#8ad0ff';ctx.fillRect(x+c,GY-h+r+10,10,12)}}});ctx.strokeStyle='rgba(180,200,255,.4)';ctx.lineWidth=1;for(let i=0;i<90;i++){const x=(i*53+T*70)%W,y=(i*37+T*520)%H;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y+14);ctx.stroke()}}
+ if(type==='storm'){layer(25,260,(x,k)=>cloud(x,50+rnd(k)*60,.18));R('#14141a',0,GY-4,W,H);R('#050508',0,GY+40,W,H);layer(60,90,(x)=>{R('#4a3a2a',x,GY-40,6,40)});ctx.strokeStyle='#4a3a2a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,GY-38);ctx.lineTo(W,GY-38);ctx.stroke();R('#5a4a38',0,GY,W,10);
+  const f=Math.sin(T*1.3)>.96||Math.sin(T*.37+2)>.985;if(f){ctx.fillStyle='rgba(255,255,255,.3)';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();let bx=300+rnd(Math.floor(T))*400,by=0;ctx.moveTo(bx,by);for(let i=0;i<7;i++){bx+=(rnd(i+T|0)-.5)*60;by+=50;ctx.lineTo(bx,by)}ctx.stroke()}}
+ if(type==='fortress'||type==='palace'){const pa=type==='palace';ctx.fillStyle=pa?'#4a3a4a':'#4a4448';ctx.fillRect(0,40,W,GY-40);ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=2;for(let y=40;y<GY;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();for(let x=((y/30)%2)*40;x<W;x+=80){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+30);ctx.stroke()}}
+  layer(20,320,(x,k)=>{R(pa?'#b8222a':'#7a2a2a',x+110,50,40,130);tri(x+110,180,x+130,205,x+150,180,pa?'#d4a017':'#5a1a1a')});
+  layer(30,240,(x,k)=>{R('#222',x,GY-170,8,60);const fl=Math.sin(T*9+k*3)*3;ctx.fillStyle='#ff9a2a';ctx.beginPath();ctx.ellipse(x+4,GY-180,7+fl*.3,12+fl,0,0,7);ctx.fill();ctx.fillStyle='rgba(255,160,60,.12)';ctx.beginPath();ctx.arc(x+4,GY-180,60,0,7);ctx.fill()})}
+}
+
+/* ---------- Particles, text, helpers ---------- */
+function burst(x,y,n,col){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=80+Math.random()*220;S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,life:.5,col})}}
+function addText(x,y,s,col){S.texts.push({x,y,s,col,life:.9})}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* ---------- Level menu (top right): jump to any level. The game pauses while it is open. ---------- */
+let PAUSE=false;
+function toggleLv(){const m=document.getElementById('lvmenu');if(m.style.display==='block'){closeLv();return}
+ m.innerHTML='<b>All Levels</b> <span class="meta">('+progress+' of 25 completed)</span>'+LEVELS.map((L,i)=>'<button class="btn lvi'+(i<progress?' done':'')+(i===progress?' cur':'')+'" onclick="openLevel('+i+')">'+(i<progress?'\u2713 ':'')+(i+1)+'. '+L.title+' <small>('+L.weapon+')</small></button>').join('');
+ m.style.display='block';PAUSE=true}
+function closeLv(){document.getElementById('lvmenu').style.display='none';PAUSE=false}
+function openLevel(i){closeLv();try{speechSynthesis.cancel()}catch(e){}SKIP.style.display='none';initAudio();startStory(i)}
+
+/* ---------- Flow ---------- */
+function goMenu(){state='menu';SKIP.style.display='none';try{speechSynthesis.cancel()}catch(e){}playTrack('menu');
+ ui('<h1>SHADOW NINJA</h1><p class="meta">A typing fight for Kael, the ninja who stopped hiding.</p>'+(VLIST.length||!window.speechSynthesis?'':'<p class="bad">'+NOVOICE+'</p>')+'<button class="btn primary" onclick="startStory(0)">Start</button><button class="btn" onclick="continueGame()" '+(progress>0&&progress<25?'':'disabled')+'>Continue</button><button class="btn" onclick="howTo()">How to Play</button><button class="btn" onclick="voiceTest()">Voice test</button>')}
+function continueGame(){startStory(Math.min(progress,24))}
+function howTo(){ui('<h2>How to Play</h2><p>Type the word shown at the bottom (on a phone, tap the on-screen keys). When it is correct, Kael strikes at once. No Enter key needed.</p><p>A wrong key clears the word. Enemies strike back over time, and every word you finish buys you a moment and restores a little health.</p><p>Defeat every enemy before the time runs out. Each level unlocks a new weapon.</p><button class="btn primary" onclick="goMenu()">Back</button>')}
+function startStory(i){if(!(MTRACK&&MTRACK.once))playTrack('menu');state='story';S={i,L:LEVELS[i],t:0,parts:[],texts:[],proj:[],ghosts:[]};const L=S.L;if(i===0){say('mira','Be safe, Kael. Come home to us.','sad',1);say('ria','Papa, promise?','calm',2)}else say('kael',pick(LINES.kael.i),'cold',1);
+ ui('<h2>Level '+(i+1)+' of 25: '+L.title+'</h2><p>'+L.story+'</p><p class="meta">Enemy: '+L.enemy+'<br>Weapon: '+L.weapon+'</p><button class="btn primary" onclick="startLevel('+i+')">Begin</button>')}
+function startLevel(i){const L=LEVELS[i],boss=BOSS.includes(L.sprites[0]),ds=Math.max(1,i+1);
+ S={i,L,boss,enemies:[],cur:0,pool:pickWords(L.tier,L.count*L.words),word:'',idx:0,hp:100,time:L.time,t:0,chars:0,keys:0,ok:0,miss:0,bad:0,kl:0,flashK:0,shake:0,wshake:0,parts:[],texts:[],proj:[],ghosts:[],
+  intro:INTRO,adv:0,bub:null,interval:Math.max(1.9,4.5-ds*.08)*(boss?.9:1),dmg:Math.round((3+ds*.25)*(boss?1.5:1))};
+ for(let k=0;k<L.count;k++)S.enemies.push({type:L.sprites[k%L.sprites.length],hp:L.words,max:L.words,flash:0,anim:0,atk:S.interval+.8});
+ nextWord();ui('');state='fight';playTrack(boss?'boss':'fight',boss?Math.round(132+i*.3):Math.round(110+i*.6))}
+function nextWord(){if(!S.pool.length)S.pool=pickWords(S.L.tier,8);S.word=S.pool.pop();S.idx=0;S.bad=0}
+function wordDone(){
+ const e=S.enemies[S.cur];S.ok++;e.hp--;e.flash=.18;e.atk+=1.2;S.hp=Math.min(100,S.hp+2);S.kl=1;S.shake=6;
+ if([1,2,8,6].includes(S.L.wi))S.proj.push({w:S.L.wi,life:.2,t:.2});
+ const ex=enemyX(0);burst(ex,GY-80,16,e.hp<=0?'#fff':'#ffd27a');sfx(660,.1,'triangle',.06);
+ if(e.hp>0){if(Math.random()<.35)talk('k',pick(LINES.kael.a),'shout',0);else if(Math.random()<.45)talk('e',pick(LINES[e.type].h),'pain',0)}else{talk('e',pick(LINES[e.type].d),'pain',1);S.ghosts.push({type:e.type,x:ex,life:.6});S.cur++;S.adv=1;sfx(220,.25,'sawtooth');if(S.cur>=S.enemies.length){endLevel(true);return}}
+ nextWord()}
+const KX=340,EX=580,INTRO=5.6; // Kael and the front enemy stand face to face
+function enemyX(q){return q===0?EX:710+(q-1)*75}
+// Aggressive taunts the enemy shouts when it defeats Kael
+const VICT={thug:["Told you! Vorn always gets his man!","Crawl back to your hole, ninja!","Easy! Next time bring a real sword!"],smuggler:["Ha! The cove keeps what it takes!","Pay up, ninja. You lost the fight!","Get out of my harbor, beggar!"],guard:["Back to the gate, ninja! Never pass again!","Vorn's law wins. Kneel and stay down!","Too slow for the fortress, boy!"],snow_warrior:["The mountain claims another fool!","Freeze in the snow, ninja!","Winter always wins!"],cyborg:["Threat neutralized. You are nothing!","Your resistance was inefficient!","Eliminated. Return to your grave!"],kalbhairav:["Mountains crush, ninja! Crawl away!","Weak! I told you this mountain is mine!","Kneel, or I will crush you again!"],vajra:["Too slow, Kael! Steel always wins!","Your courage was nothing!","Dance again, and I will cut you down!"],raktaraj:["Kneel before the crown, deserter!","Insolent fool! The Emperor's Blade is supreme!","Crawl, Kael! Your oath is broken!"],vorn:["You belong to me, Kael! Always!","Foolish boy! Come back to me!","You cannot outrun what you are!"]};
+function endLevel(win){state='result';S.win=win;playTrack(win?'win':'lose');talk('k',win?pick(LINES.kael.w):pick(LINES.kael.lose),win?'shout':'sad',1);if(!win&&S.enemies[S.cur])setTimeout(()=>{if(S&&state==='result')talk('e',pick(VICT[curE().type]),'shout',2)},2600);const L=S.L,el=Math.max(1,S.t),wpm=Math.round(S.chars/5/(el/60)),acc=S.keys?Math.round(100*S.chars/S.keys):100;
+ if(win){progress=Math.max(progress,S.i+1);totals.chars+=S.chars;totals.keys+=S.keys;totals.ok+=S.ok;totals.miss+=S.miss;totals.time+=el;sfx(880,.3,'triangle',.06)}else sfx(90,.5,'sawtooth',.06);
+ const why=win?'':(S.hp<=0?'Kael was overwhelmed.':'Time ran out.');
+ ui('<h2 class="'+(win?'ok':'bad')+'">Level '+(S.i+1)+' '+(win?'Completed':'Failed')+'</h2><p>'+(win?L.title:why)+'</p><table><tr><td>Typing speed</td><td>'+wpm+' WPM</td></tr><tr><td>Accuracy</td><td>'+acc+'%</td></tr><tr><td>Words typed correctly</td><td>'+S.ok+'</td></tr><tr><td>Words missed</td><td>'+S.miss+'</td></tr><tr><td>Time taken</td><td>'+fmt(el)+'</td></tr></table><p>Campaign: '+progress+' of 25 levels completed</p><div class="bar"><i style="width:'+progress/25*100+'%"></i></div>'+
+ (win?(S.i===24?'<button class="btn primary" onclick="ending()">Continue</button>':'<button class="btn primary" onclick="startStory('+(S.i+1)+')">Next Level</button>'):'<button class="btn primary" onclick="startLevel('+S.i+')">Retry</button>')+'<button class="btn" onclick="goMenu()">Menu</button>')}
+function ending(){state='end';endT=0;playTrack('ending');say('ria','Papa! I knew you would come!','calm',1);say('kael','It is over, Ria. I am here.','sad',2);S={parts:[],texts:[],proj:[],ghosts:[]};const wpm=Math.round(totals.chars/5/(Math.max(1,totals.time)/60)),acc=totals.keys?Math.round(100*totals.chars/totals.keys):100;
+ ui('<h2>Ria is safe.</h2><p>Vorn is gone. Kael kneels, and Ria runs into his arms. The long night is over.</p><table><tr><td>Average speed</td><td>'+wpm+' WPM</td></tr><tr><td>Accuracy</td><td>'+acc+'%</td></tr><tr><td>Words typed correctly</td><td>'+totals.ok+'</td></tr><tr><td>Words missed</td><td>'+totals.miss+'</td></tr><tr><td>Total fight time</td><td>'+fmt(totals.time)+'</td></tr></table><p>Campaign: 25 of 25 levels completed</p><div class="bar"><i style="width:100%"></i></div><button class="btn primary" onclick="goMenu()">Main Menu</button>')}
+
+/* ---------- Intro cinematic ---------- */
+let CF=[];
+function startCine(){sfx(660,.15,'triangle',.1);state='cine';cineT=0;CF=[];playTrack('intro');SKIP.style.display='block';ui('')}
+function drawDoll(x,y,r){ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.fillStyle='#b98aa2';ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(7,0);ctx.lineTo(10,12);ctx.lineTo(-10,12);ctx.closePath();ctx.fill();ctx.fillStyle='#e0c0cc';ctx.beginPath();ctx.arc(0,-6,5,0,7);ctx.fill();ctx.restore()}
+// Four scenes: 0-6 quiet night, 6-13 attack, 13-24 silence, 24-32 Kael returns. Silhouettes only, no blood.
+function drawCine(){
+ const t=cineT,nz=(t>9.5&&t<11)||(t>16.5&&t<18.2),sh=nz?5:(t>8&&t<13?1.5:0),z=1+Math.min(.12,t*.005);
+ ctx.save();ctx.translate(450+(Math.random()-.5)*sh,330+(Math.random()-.5)*sh);ctx.scale(z,z);ctx.translate(-450,-330); // slow push toward the house
+ const g=ctx.createLinearGradient(0,0,0,GY);g.addColorStop(0,'#03040a');g.addColorStop(1,'#16142a');ctx.fillStyle=g;ctx.fillRect(-60,-60,W+120,GY+60);
+ ctx.fillStyle='#fff';for(let i=0;i<60;i++){ctx.globalAlpha=.25+.45*Math.abs(Math.sin(t*.8+i));ctx.fillRect((i*149)%W,(i*71)%260,2,2)}ctx.globalAlpha=1;
+ ctx.fillStyle='#c9c9d8';ctx.beginPath();ctx.arc(820,90,28,0,7);ctx.fill();ctx.fillStyle='#03040a';ctx.beginPath();ctx.arc(832,84,26,0,7);ctx.fill();
+ ctx.fillStyle='#0b0b12';ctx.fillRect(-60,GY,W+120,H);
+ if(t<13.5){ctx.fillStyle='#7a8a5a';for(let i=0;i<14;i++){ctx.globalAlpha=(Math.sin(t*9+i*2.3)>0?1:.3)*.6;ctx.fillRect(40+i*63,GY+20+(i%3)*12,2,2)}ctx.globalAlpha=1} // crickets stop at 13.5 s
+ ctx.fillStyle='#0c1a10';[[880,GY-30,38],[920,GY-22,34],[950,GY-34,30]].forEach(b=>{ctx.beginPath();ctx.arc(b[0],b[1],b[2],0,7);ctx.fill()}); // bushes
+ ctx.fillStyle='#1b1722';ctx.fillRect(360,290,220,120);tri(345,290,470,215,595,290,'#120f18');
+ const da=t>9.5?Math.min(1,(t-9.5)/1.2):0;ctx.fillStyle='#050407';ctx.fillRect(500,340,40,70);
+ if(da<1){ctx.save();ctx.translate(500,340);ctx.rotate(-da*1.4);ctx.fillStyle='#1a1420';ctx.fillRect(0,0,40,70);ctx.restore()} // door breaks open
+ const flick=t>6&&t<19?.6+Math.random()*.4:1,lit=t<18.5?flick:Math.max(0,1-(t-18.5)/1.2)*.15;
+ ctx.save();ctx.shadowColor='#ffc864';ctx.shadowBlur=30*lit;ctx.fillStyle='rgba(255,190,90,'+(.25+.6*lit)+')';ctx.fillRect(400,330,60,44);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.rect(400,330,60,44);ctx.clip();
+  ctx.fillStyle='rgba(255,190,90,'+(.2+.5*lit)+')';ctx.fillRect(400,330,60,44);
+  ctx.fillStyle='#120a0e';ctx.fillRect(404,358,52,16);ctx.beginPath();ctx.arc(412,352,5,0,7);ctx.fill(); // Ria in bed
+  if(t<21.5)drawDoll(436,360,0);
+  if(t<6){ctx.beginPath();ctx.arc(438,342,6,0,7);ctx.fill();ctx.fillRect(432,348,12,18)} // Mira tucks Ria in
+  if(t>=13&&t<19){const fall=t<16.5?0:Math.min(1,(t-16.5)/1.6);ctx.save();ctx.translate(428,372);ctx.rotate(fall*1.5);ctx.translate(-428,-372);
+   ctx.fillRect(420,344,16,34);ctx.beginPath();ctx.arc(428,338,6,0,7);ctx.fill();ctx.fillRect(404,346,44,3);ctx.restore()} // Mira, arms spread, then falls
+  if(t>=10.5&&t<18.5){for(let k=0;k<3;k++){const x=400+((t*90+k*70)%150)-50;ctx.globalAlpha=.85;ctx.fillRect(x,342+k*4,14,30)}ctx.globalAlpha=1} // shadows running past the window
+ ctx.restore();
+ ctx.strokeStyle='#3a2a1a';ctx.lineWidth=3;ctx.strokeRect(400,330,60,44);
+ // lantern: shakes during the attack, flame sinks after 13 s
+ const lx=320+(t>8&&t<13?Math.sin(t*40)*3:0),ht=t<13?1:Math.max(.15,1-(t-13)/7),fl=(.75+.25*Math.sin(t*(t>13?22:3)))*ht,fy=300+(1-ht)*22;
+ ctx.fillStyle='#3a2a1a';ctx.fillRect(318,300,4,110);
+ ctx.fillStyle='rgba(255,170,70,'+(.2*fl)+')';ctx.beginPath();ctx.arc(lx+2,fy,55*ht+4,0,7);ctx.fill();
+ ctx.fillStyle='rgba(255,190,90,'+fl+')';ctx.beginPath();ctx.arc(lx+2,fy,9*ht+1,0,7);ctx.fill();
+ // Kael: sits by the lantern in scenes 1-3, then walks to the doll in scene 4
+ const kw=t>=24&&t<27.5,kx=t<24?290:290+Math.min(1,(t-24)/3)*180;
+ drawChar('kael',kx,GY,SPR.kael.s,{t,walk:kw,flash:t<24?'#07070b':0,sil:t<24?1:0,sw:0});
+ // thugs come out of the bushes, break the door and go inside
+ for(let k=0;k<3;k++){const st=6+k*.25;if(t>=st&&t<10.6){const x=t<9.8?900-Math.min(1,(t-st)/3.5)*360+k*34:540-(t-9.8)*120+k*34;ctx.globalAlpha=t>10?Math.max(0,1-(t-10)/.6):1;drawChar('thug',x,GY,1.2,{flash:'#050508',sil:1,flip:1,walk:1,t});ctx.globalAlpha=1}}
+ // Ria is taken: she runs to the door, then a thug carries her off
+ if(t>=19.5&&t<21.8)drawChar('ria',520+Math.sin(t*40)*2,GY,1.1,{flash:'#1a0a10',sil:1,t});
+ if(t>=21.8){const p=Math.min(1,(t-21.8)/2.7),cx=540-p*190,fa=t>23.6?Math.max(0,1-(t-23.6)/.8):1;ctx.globalAlpha=fa;drawChar('thug',cx+46,GY,1.2,{flash:'#050508',sil:1,flip:1,walk:1,t});drawChar('ria',cx+14,GY-62,1.05,{flash:'#1a0a10',sil:1,t});ctx.globalAlpha=1}
+ // tears
+ const tx=t<21.8?520:(540-Math.min(1,(t-21.8)/2.7)*190+14),ty=t<21.8?GY-100:GY-160;
+ if(t>=19.5&&t<24){ctx.fillStyle='#8cc4e0';for(let i=0;i<6;i++){const y=ty+((t*90+i*23)%60);ctx.fillRect(tx+(i%2?5:-4)+(i-3)*1.5,y,2,4)}}
+ // doll on the ground, moved by the wind; Kael picks it up at 28.2 s
+ if(t>=21.5&&t<28.2)drawDoll(470+Math.sin(t*1.7)*3,GY-6,Math.sin(t*1.7)*.15);
+ if(t>=28.2)drawDoll(kx+22,GY-74,.3);
+ if(t>=24){ctx.fillStyle='rgba(220,220,235,.35)';for(let i=0;i<10;i++){const x=((i*97-(t-24)*260)%(W+200)+W+200)%(W+200)-100;ctx.fillRect(x,120+(i*33)%300,30,1.5)}} // wind
+ ctx.restore();
+ ctx.fillStyle='rgba(0,0,0,'+(t>=24?.3:.12)+')';ctx.fillRect(0,0,W,H);
+ // dialogue lines
+ const DL=[[16.5,18.5,'Kael... please... come home.'],[20.2,22.6,'Mama? Mama, wake up!'],[23,24.8,'Papa! Papa!']];
+ ctx.textAlign='center';ctx.fillStyle='#f4d6a0';ctx.font='italic 24px Georgia,serif';DL.forEach(([a,b,s])=>{if(t>=a&&t<b)ctx.fillText('\u201C'+s+'\u201D',W/2,70)});
+ // caption bar (kept from the old intro)
+ const cap=t<6?'I had finally found peace.':t<13?'Vorn\u2019s men found me.':t<24?'They took everything I loved.':'Now I will hunt them down.';
+ ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,H-78,W,60);ctx.fillStyle='#eee';let fs=26*Math.min(BS,1.6);ctx.font='italic '+fs+'px Georgia,serif';const mw=ctx.measureText(cap).width;if(mw>900){fs*=900/mw;ctx.font='italic '+fs+'px Georgia,serif'}ctx.textAlign='center';ctx.fillText(cap,W/2,H-40);
+ if(t>=32&&!UI.firstChild)ui('<button class="btn primary" onclick="goMenu()">Start Game</button>');
+}
+
+/* ---------- Update (fixed step) ---------- */
+function update(dt){
+ if(PAUSE)return;
+ T+=dt;if(state==='cine')cineT+=dt;if(state==='end')endT+=dt;
+ const CV=[[17,'mira','Kael... please... come home.','sad'],[20.5,'ria','Mama? Mama, wake up!','fear'],[23,'ria','Papa! Papa!','fear'],[30,'kael','I will bring her home.','cold']];if(state==='cine'){CV.forEach((c,i)=>{if(cineT>c[0]&&!CF[i]){CF[i]=1;say(c[1],c[2],c[3],1)}})}
+ if(state==='story'||state==='menu'){return}
+ if(state==='end'&&S.parts){if(Math.random()<.08)S.parts.push({x:300+Math.random()*200,y:GY-120,vx:0,vy:-40,life:1.2,col:'#f66',heart:1});}
+ if(!S||!S.parts)return;
+ S.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.heart?0:500)*dt;p.life-=dt});S.parts=S.parts.filter(p=>p.life>0);
+ S.texts.forEach(p=>{p.y-=40*dt;p.life-=dt});S.texts=S.texts.filter(p=>p.life>0);
+ S.ghosts.forEach(g=>g.life-=dt);S.ghosts=S.ghosts.filter(g=>g.life>0);
+ S.bub&&(S.bub.t-=dt)<=0&&(S.bub=null);
+ if(state!=='fight')return;
+ S.adv=Math.max(0,S.adv-dt*2.2);
+ // face-off: both fighters walk in, trade words, then the fight starts
+ if(S.intro>0){S.intro-=dt;const ft=INTRO-S.intro;
+  if(ft>1.7&&!S.s1){S.s1=1;talk('e',pick(LINES[curE().type].i),'angry',1)}
+  if(ft>3.6&&!S.s2){S.s2=1;talk('k',KR[curE().type]||pick(LINES.kael.i),'cold',1)}
+  return}
+ if(S.i===24&&S.t>1.2&&!S.s3){S.s3=1;talk('r','Papa! Please save me!','fear',2)}
+ S.t+=dt;S.time-=dt;S.kl=Math.max(0,S.kl-dt*4);S.flashK=Math.max(0,S.flashK-dt);S.shake=Math.max(0,S.shake-dt*30);S.wshake=Math.max(0,S.wshake-dt);
+ S.proj.forEach(p=>p.t-=dt);S.proj=S.proj.filter(p=>p.t>0);
+ S.enemies.forEach(e=>{e.flash=Math.max(0,e.flash-dt);e.anim=Math.max(0,e.anim-dt*3)});
+ const e=S.enemies[S.cur];e.atk-=dt;
+ if(e.atk<=0){e.atk=S.interval*(.9+Math.random()*.2);e.anim=1;S.hp-=S.dmg;S.flashK=.3;S.shake=9;addText(KX,GY-190,'-'+S.dmg,'#ff5a4a');sfx(150,.15,'sawtooth',.06);burst(KX+10,GY-80,8,'#f55');if(Math.random()<.5)talk('e',pick(LINES[e.type].a),'shout',0);else if(Math.random()<.7)talk('k',pick(LINES.kael.h),'pain',0);if(S.hp>0&&S.hp<30&&!S.lo){S.lo=1;talk('k',pick(LINES.kael.lo),'sad',1)}}
+ if(S.hp<=0){S.hp=0;endLevel(false)}else if(S.time<=0){S.time=0;endLevel(false)}
+}
+
+/* ---------- Render ---------- */
+function drawFight(){
+ const L=S.L,sh=S.shake||0;ctx.save();ctx.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);
+ drawBG(L.bg);
+ if(S.i===24){ctx.strokeStyle='#caa24a';ctx.lineWidth=4;ctx.strokeRect(840,GY-150,110,150);for(let x=850;x<950;x+=16){ctx.beginPath();ctx.moveTo(x,GY-150);ctx.lineTo(x,GY);ctx.stroke()}drawChar('ria',895,GY-6,.95,{t:T,emo:'fear',talk:S.bub&&S.bub.who==='r'})}
+ const intro=S.intro>0,wk=intro?Math.min(1,(INTRO-S.intro)/1.6):1,ease=wk*wk*(3-2*wk),bub=S.bub;let ex0=EX;
+ for(let q=Math.min(S.enemies.length-1,S.cur+3);q>=S.cur;q--){const e=S.enemies[q],qq=q-S.cur,sp=SPR[e.type],a=e.anim>0?Math.sin(Math.PI*e.anim):0,pre=qq?0:Math.max(0,1-e.atk/.7);
+  let x=enemyX(qq)+(intro?(1-ease)*520:0);
+  if(!qq){x+=S.adv*140-a*55+(e.flash>0?e.flash/.18*14:0);ex0=x}
+  ctx.globalAlpha=qq?.7:1;
+  drawChar(e.type,x,GY,sp.s*(qq?.8:1),{flip:1,t:T+q,walk:!qq&&(intro&&wk<1||S.adv>.2),atk:a>0?a:-pre*.4,lean:qq?0:a*.25-(e.flash>0?.2:0)-pre*.12,emo:qq?0:(e.flash>0?'pain':(bub&&bub.who==='e'?bub.emo:(pre>.3?'angry':0))),talk:!qq&&bub&&bub.who==='e',flash:e.flash>0?'#fff':0,name:1});ctx.globalAlpha=1;
+  if(!qq){if(pre>.35&&!intro){ctx.fillStyle='#ff3a2a';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.fillText('!',x,GY-sp.s*135-52)}
+   const bw=120,bx=x-60,by=GY-sp.s*135-34;ctx.fillStyle='#000';ctx.fillRect(bx-1,by-1,bw+2,8);ctx.fillStyle='#d4562a';ctx.fillRect(bx,by,bw*e.hp/e.max,6)}}
+ S.ghosts.forEach(g=>{ctx.globalAlpha=g.life/.6;drawChar(g.type,g.x,GY,SPR[g.type].s,{flip:1,flash:g.life>.4?'#fff':0,t:T,rot:-(0.6-g.life)/.6*1.5});ctx.globalAlpha=1});
+ const sw=S.kl>0?Math.sin(Math.PI*(1-S.kl)):0,ranged=[1,2,8,6].includes(L.wi),hurt=S.flashK>0?Math.sin(Math.PI*S.flashK/.3):0,lost=state==='result'&&!S.win;
+ const kx=KX-(intro?(1-ease)*(KX+120):0)+sw*(ranged?14:50)-hurt*28,kb=S.bub&&S.bub.who==='k';
+ drawChar('kael',kx,GY-(lost?4:0),SPR.kael.s,{t:T,sw,w:L.wi,walk:intro&&wk<1,flash:S.flashK>0?'#d33':0,lean:sw*.22-hurt*.3,rot:lost?-1.4:0,emo:S.flashK>0?'pain':(kb?S.bub.emo:(curE().atk<.7&&!intro?'angry':0)),talk:kb});
+ ctx.fillStyle='#fff';ctx.font='bold '+14*BS+'px Arial';ctx.textAlign='center';ctx.fillText('KAEL',kx,GY-195);
+ S.proj.forEach(p=>{const f=1-p.t/p.life,x=kx+60+(ex0-kx-90)*f,y=GY-95+Math.sin(f*3)*-10;ctx.save();ctx.translate(x,y);if(p.w===1){ctx.rotate(T*20);ctx.fillStyle='#dde';ctx.beginPath();for(let i=0;i<8;i++){const r=i%2?4:11;ctx.lineTo(Math.cos(i*.785)*r,Math.sin(i*.785)*r)}ctx.fill()}
+  else if(p.w===2){ctx.fillStyle='#ddd';ctx.fillRect(-14,-1,28,2)}else if(p.w===8){ctx.fillStyle='rgba(140,140,150,'+(.8-f*.5)+')';ctx.beginPath();ctx.arc(0,0,8+f*30,0,7);ctx.fill()}else{ctx.fillStyle='#bbb';ctx.fillRect(-60*f,-1,60*f,3)}ctx.restore()});
+ S.parts.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);if(p.heart){ctx.fillStyle=p.col;ctx.font='24px Arial';ctx.fillText('\u2665',p.x,p.y)}else{ctx.fillStyle=p.col;ctx.fillRect(p.x,p.y,4,4)}ctx.globalAlpha=1});
+ S.texts.forEach(p=>{ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.col;ctx.font='bold '+26*BS+'px Arial';ctx.textAlign='center';ctx.fillText(p.s,p.x,p.y);ctx.globalAlpha=1});
+ ctx.restore();
+ if(S.bub){const b=S.bub;bubble(b.who==='k'?kx:(b.who==='r'?895:ex0),GY-(b.who==='k'?215:SPR[b.who==='r'?'ria':curE().type].s*135+70),b.text,b.emo)}
+ if(intro&&S.intro<1){ctx.save();ctx.globalAlpha=Math.min(1,S.intro*2);ctx.font='bold 96px Impact,Arial';ctx.textAlign='center';ctx.fillStyle='#ff5a3a';ctx.strokeStyle='#000';ctx.lineWidth=6;ctx.strokeText('FIGHT!',W/2,230);ctx.fillText('FIGHT!',W/2,230);ctx.restore()}
+ if(state==='fight'||state==='result')drawHUD();
+}
+function bar(x,y,w,h,f,col,txt){ctx.fillStyle='#000';ctx.fillRect(x-2,y-2,w+4,h+4);ctx.fillStyle='#333';ctx.fillRect(x,y,w,h);ctx.fillStyle=col;ctx.fillRect(x,y,w*Math.max(0,f),h);ctx.fillStyle='#fff';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.fillText(txt,x+6,y+h-4)}
+function drawHUD(){if(TM)return; // on phones the HUD is drawn as HTML above the canvas
+ const L=S.L,e=S.enemies[Math.min(S.cur,S.enemies.length-1)];ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,72);
+ bar(16,12,260,18,S.hp/100,S.flashK>0?'#f55':'#3cc05a','KAEL  HP '+Math.ceil(S.hp));
+ bar(16,42,260,18,(S.enemies.length-S.cur)/S.enemies.length,'#c8742a','ENEMIES LEFT '+(S.enemies.length-S.cur)+'/'+S.enemies.length);
+ ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 18px Arial';ctx.fillText('Level '+(S.i+1)+' of 25: '+L.title,W/2,26);ctx.fillStyle='#ffb070';ctx.fillText('Enemy: '+SPR[e.type].name,W/2,50);
+ ctx.fillStyle='#333';ctx.fillRect(W/2-120,58,240,5);ctx.fillStyle='#d4562a';ctx.fillRect(W/2-120,58,240*(progress+(state==='fight'?0:0))/25,5);
+ ctx.textAlign='right';ctx.fillStyle=S.time<10?'#ff6a5a':'#fff';ctx.font='bold 22px Arial';ctx.fillText('TIME '+fmt(Math.max(0,S.time)),W-120,30);ctx.fillStyle='#e8d6a0';ctx.font='15px Arial';ctx.fillText('Weapon: '+L.weapon,W-120,54);
+ if(state!=='fight'||S.intro>0)return;
+ ctx.font='bold 56px Consolas,"Courier New",monospace';const w=S.word,cw=ctx.measureText('M').width,tw=cw*w.length,sx=W/2-tw/2+(S.wshake>0?Math.sin(T*80)*8:0);
+ ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(W/2-tw/2-24,H-100,tw+48,78);ctx.textAlign='left';
+ for(let i=0;i<w.length;i++){ctx.fillStyle=i<S.idx?'#5cf05c':i===S.idx?'#ff9a2a':'#ddd';ctx.fillText(w[i],sx+i*cw,H-44)}
+ if(S.idx<w.length){ctx.fillStyle='#ff9a2a';ctx.fillRect(sx+S.idx*cw,H-36,cw-4,3)}
+}
+function drawEnd(){
+ T+=0;drawBG('palace');const run=Math.min(1,endT/3);drawChar('kael',300,GY,SPR.kael.s,{t:T,w:9,sw:0});
+ drawChar('ria',700-run*330,GY,1.3,{flip:run<1,t:T,walk:run<1});drawChar('mira',0,-999,1,{});
+ S.parts.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.col;ctx.font='24px Arial';ctx.textAlign='center';ctx.fillText('\u2665',p.x+(run*60),p.y);ctx.globalAlpha=1})
+}
+function render(){
+ ctx.clearRect(0,0,W,H);ctx.textAlign='center';
+ if(state==='cine')drawCine();
+ else if(state==='menu'){drawBG('village');drawChar('kael',250,GY,SPR.kael.s,{t:T,w:0})}
+ else if(state==='story'){drawBG(S.L.bg);drawChar('kael',KX,GY,SPR.kael.s,{t:T,w:S.L.wi});
+  if(S.i===0){drawChar('mira',420,GY,1.3,{t:T});drawChar('ria',480,GY,1.1,{t:T})}
+  else drawChar(S.L.sprites[0],EX,GY,SPR[S.L.sprites[0]].s,{flip:1,t:T,name:1,emo:'angry'})}
+ else if(state==='end')drawEnd();
+ else drawFight();
+}
+
+/* ---------- Input & main loop ---------- */
+// Typing logic shared by the physical keyboard and the on-screen keys.
+function typeKey(ch){if(state!=='fight'||PAUSE||S.intro>0)return;S.keys++;
+ if(ch===S.word[S.idx]){S.idx++;S.chars++;sfx(420+S.idx*25,.04);if(S.idx>=S.word.length)wordDone()}
+ else{S.idx=0;S.wshake=.25;if(!S.bad){S.bad=1;S.miss++}sfx(120,.1,'sawtooth')}}
+/* ---------- Touch / phone mode: HTML HUD + word bar + on-screen QWERTY keyboard ---------- */
+const BODY=document.body,WRAP=document.getElementById('wrap'),KB=document.getElementById('kb'),HUD=document.getElementById('hud'),BAR=document.getElementById('bar'),$=id=>document.getElementById(id);
+function fit(){const vw=innerWidth,vh=innerHeight;let w;
+ if(TM){const used=BAR.offsetHeight+HUD.offsetHeight,minKb=Math.max(200,vh*.36);w=Math.min(vw,Math.max(160,vh-used-minKb)*16/9)}else w=Math.min(vw,vh*16/9);
+ WRAP.style.width=w+'px';WRAP.style.height=w*9/16+'px';BS=TM?Math.min(2.2,960/w*.75):1}
+function setTM(on){TM=on;BODY.classList.toggle('tm',on);fit();fit()}
+(function(){const wb=document.createElement('div');wb.id='wordbar';KB.appendChild(wb);
+ ['qwertyuiop','asdfghjkl','zxcvbnm'].forEach(r=>{const d=document.createElement('div');d.className='krow';[...r].forEach(ch=>{const b=document.createElement('div');b.className='key';b.textContent=ch;b.dataset.k=ch;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();b.classList.add('act');typeKey(ch)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>b.classList.remove('act')));d.appendChild(b)});KB.appendChild(d)})})();
+let lastW='';
+function syncDom(){if(!TM)return;const f=(state==='fight'||state==='result')&&S&&S.enemies;HUD.style.visibility=f?'visible':'hidden';KB.style.visibility=state==='fight'?'visible':'hidden';if(!f)return;
+ const L=S.L,e=curE(),left=S.enemies.length-S.cur;
+ $('hlv').textContent='Level '+(S.i+1)+' of 25: '+L.title;$('htm').textContent='TIME '+fmt(Math.max(0,S.time));$('hhp').style.width=S.hp+'%';$('hhpt').textContent='KAEL HP '+Math.ceil(S.hp);
+ $('hen2').style.width=left/S.enemies.length*100+'%';$('hent').textContent='ENEMIES LEFT '+left+'/'+S.enemies.length;$('hinfo').textContent='Enemy: '+SPR[e.type].name+'  |  Weapon: '+L.weapon;
+ const wb=$('wordbar'),key=S.word+'|'+S.idx+'|'+(S.intro>0);wb.style.transform=S.wshake>0?'translateX('+Math.sin(T*80)*8+'px)':'';
+ if(key!==lastW){lastW=key;const nx=S.intro>0?'':S.word[S.idx];wb.innerHTML=S.intro>0?'<span style="font-size:.5em;color:#aaa">Get ready...</span>':[...S.word].map((c,i)=>'<span style="color:'+(i<S.idx?'#5cf05c':i===S.idx?'#ff9a2a':'#ddd')+'">'+c+'</span>').join('');
+  KB.querySelectorAll('.key').forEach(k=>k.classList.toggle('nx',k.dataset.k===nx))}}
+['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,initAudio,{capture:true,passive:true}));
+addEventListener('keydown',e=>{
+ initAudio();
+ if(e.key==='Escape'){closeLv();return}
+ if(e.key==='Enter'){if(PAUSE)return;if(state==='cine'){goMenu();return}const b=document.querySelector('.btn.primary');if(b&&!b.disabled){b.click();e.preventDefault()}return}
+ if(state!=='fight'||PAUSE||S.intro>0||e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1||!/[a-z]/i.test(e.key))return;
+ typeKey(e.key.toLowerCase());
+});
+let last=0,acc=0;
+function loop(ts){acc+=Math.min(.1,(ts-last)/1000);last=ts;while(acc>=DT){update(DT);acc-=DT}render();syncDom();requestAnimationFrame(loop)}
+setTM(matchMedia('(pointer:coarse)').matches);addEventListener('resize',fit);addEventListener('orientationchange',fit);
+// Title screen: the first click unlocks sound and voice, then the intro plays.
+ui('<h1>SHADOW NINJA</h1><p class="meta">Tap or click to enable sound and voiceover.</p><button class="btn primary" onclick="startCine()">Play Intro</button><button class="btn" onclick="goMenu()">Skip to Menu</button>');
+playTrack('menu');setInterval(schedule,40);requestAnimationFrame(loop);
+</script></body></html>
